@@ -120,10 +120,6 @@ export default function PhotoCaptureScreen() {
     navigation.navigate('CouncilConvening');
   }, [photos, setPhotos, navigation]);
 
-  const handleSkip = useCallback(() => {
-    navigation.navigate('CouncilConvening');
-  }, [navigation]);
-
   return (
     <View style={styles.container}>
       <View style={[styles.content, { paddingTop: insets.top + spacing.xxl }]}>
@@ -139,7 +135,7 @@ export default function PhotoCaptureScreen() {
         <Animated.View entering={FadeIn.delay(150).duration(460)} style={styles.titleWrap}>
           <Text style={styles.title}>Show the council</Text>
           <Text style={styles.subtitle}>
-            Photos help the aunties see what they&apos;re working with. Take one, all three, or skip for now.
+            Photos help the aunties see what they&apos;re working with. Take one, all three, or continue without — totally your call.
           </Text>
         </Animated.View>
 
@@ -198,9 +194,6 @@ export default function PhotoCaptureScreen() {
             size="lg"
           />
         </Animated.View>
-        <Pressable onPress={handleSkip} style={styles.skipLink}>
-          <Text style={styles.skipText}>Skip for now</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -314,14 +307,5 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
-  },
-  skipLink: {
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
-  skipText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: fontSize.sm,
-    color: colors.muted,
   },
 });
