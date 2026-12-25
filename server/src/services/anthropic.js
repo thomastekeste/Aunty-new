@@ -15,7 +15,11 @@ if (config.anthropicApiKey) {
   console.warn('[anthropic] API key not set — AI features unavailable.');
 }
 
-const MODEL = 'claude-haiku-4-5-20251001';
+const MODEL = 'claude-haiku-5-5';
+
+// Haiku 5.5 thinks before it answers, and those tokens count toward
+// max_tokens. Low effort keeps replies fast; the limits below leave room for it.
+const OUTPUT_CONFIG = { effort: 'low' };
 
 // ─── Response cache (in-memory, keyed by hair profile hash) ──────
 // Caches council + routine responses so repeated onboardings with
@@ -150,18 +154,23 @@ async function callClaude(systemPrompt, userPrompt, maxTokens = 1024) {
   const response = await client.messages.create({
     model: MODEL,
     max_tokens: maxTokens,
+    output_config: OUTPUT_CONFIG,
     system: systemPrompt,
     messages: [{ role: 'user', content: userPrompt }],
   });
 
-  return response.content
+  const text = response.content
     .filter((block) => block.type === 'text')
     .map((block) => block.text)
     .join('')
     .trim();
+
+  // A refusal or a reply cut off while thinking comes back with no text.
+  if (!text) throw new Error(`Empty AI response (stop_reason: ${response.stop_reason})`);
+  return text;
 }
 
-async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 2048) {
+async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 4096) {
   const text = await callClaude(systemPrompt, userPrompt, maxTokens);
   const cleaned = text.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
 
@@ -238,7 +247,8 @@ Here's how ${aunty.name} actually texts:
 
   const response = await client.messages.create({
     model: MODEL,
-    max_tokens: 256,
+    max_tokens: 1024,
+    output_config: OUTPUT_CONFIG,
     system: systemPrompt + checkinMemoryBlock(recentCheckins, safeName),
     messages,
   });
@@ -353,7 +363,7 @@ Generate a JSON response with this exact structure:
   "keyFindings": ["Finding 1", "Finding 2", "Finding 3", "Finding 4"]
 }`;
 
-  const result = await callClaudeJSON(systemPrompt, userPrompt, 2048);
+  const result = await callClaudeJSON(systemPrompt, userPrompt, 4096);
   cacheSet(key, result);
   return result;
 }
@@ -439,7 +449,7 @@ RULES:
 - Rest days should still have simple steps (e.g., sleep with bonnet, minimal manipulation).
 - Typically include 1 wash day, 1-2 style days, 1-2 refresh days, 1-2 rest days, and optionally a scalp or protein day depending on needs.`;
 
-  const result = await callClaudeJSON(systemPrompt, userPrompt, 2048);
+  const result = await callClaudeJSON(systemPrompt, userPrompt, 4096);
   cacheSet(key, result);
   return result;
 }
@@ -563,7 +573,7 @@ ROUTINE RULES:
 - Rest days still get simple steps (e.g. bonnet, minimal manipulation).
 - Keep steps specific but brief — 2-4 steps per day.`;
 
-  const result = await callClaudeJSON(systemPrompt, userPrompt, 4096);
+  const result = await callClaudeJSON(systemPrompt, userPrompt, 8192);
   cacheSet(key, result);
   return result;
 }
@@ -604,7 +614,8 @@ Return a JSON object with:
 
   const response = await client.messages.create({
     model: MODEL,
-    max_tokens: 1024,
+    max_tokens: 3072,
+    output_config: OUTPUT_CONFIG,
     system: systemPrompt,
     messages: [{ role: 'user', content: userContent }],
   });
@@ -655,5 +666,5 @@ Respond in 2-4 sentences, speaking in your authentic ${aunty.dialect} voice. Be 
 ${checkinData.mood === 'struggling' ? `When the user is struggling, be compassionate but motivating.` : ''}
 ${checkinData.mood === 'great' ? `When the user is thriving, celebrate with them! Reference your specialty and how their progress shows.` : ''}`;
 
-  return callClaude(systemPrompt, userPrompt, 256);
+  return callClaude(systemPrompt, userPrompt, 1024);
 }
